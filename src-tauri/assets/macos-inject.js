@@ -779,11 +779,12 @@
       btnSettings,
     ]);
 
-    const bar = el("div", { id: "dm-titlebar", "data-tauri-drag-region": "" }, [left, center, right]);
+    const bar = el("div", { id: "dm-titlebar" }, [left, center, right]);
 
     bar.addEventListener("mousedown", (e) => {
       if (e.button !== 0) return;
       if (e.target.closest("button") || e.target.closest("#dm-stats-pill")) return;
+      e.preventDefault();
       if (e.detail === 2) {
         invokeTauri("window_action", { action: "toggle_maximize" });
       } else {

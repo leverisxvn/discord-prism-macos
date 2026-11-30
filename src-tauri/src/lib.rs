@@ -135,7 +135,12 @@ fn window_action(app: AppHandle, action: String) -> Result<(), String> {
             app.exit(0);
             Ok(())
         }
-        "drag" => win.start_dragging().map_err(|e| e.to_string()),
+        "drag" => {
+            if win.is_maximized().unwrap_or(false) {
+                let _ = win.unmaximize();
+            }
+            win.start_dragging().map_err(|e| e.to_string())
+        }
         "reload" => win
             .eval("window.location.reload()")
             .map_err(|e| e.to_string()),
