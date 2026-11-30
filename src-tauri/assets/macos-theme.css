@@ -1,0 +1,957 @@
+/* ==========================================================================
+   Discord macOS — Apple Optical Glass & Prism Fluid Motion Suite
+   GPU-composited (transform/opacity), zero continuous rAF, minimal RAM
+   ========================================================================== */
+
+:root {
+  --dm-titlebar-h: 34px;
+  --dm-opacity: 0.82;
+  --dm-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --dm-ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  --dm-ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dm-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "Segoe UI Variable", "Inter", system-ui, sans-serif;
+  --dm-border: rgba(255, 255, 255, 0.08);
+  --dm-border-strong: rgba(255, 255, 255, 0.14);
+  --dm-specular: inset 0 1px 0 rgba(255, 255, 255, 0.11);
+  --dm-accent: #4285f4;
+  --dm-accent-soft: rgba(66, 133, 244, 0.22);
+  --dm-prism-1: #5ac8fa;
+  --dm-prism-2: #4285f4;
+  --dm-prism-3: #9b72cb;
+  --dm-prism-glow: rgba(66, 133, 244, 0.34);
+  --dm-green: #30d158;
+}
+
+/* ==========================================================================
+   OBSIDIAN PRISM OPTICAL PALETTES (Instant Live Switch)
+   ========================================================================== */
+html[data-dm-prism="default"] {
+  --dm-accent: #4285f4;
+  --dm-accent-soft: rgba(66, 133, 244, 0.24);
+  --dm-prism-1: #5ac8fa;
+  --dm-prism-2: #4285f4;
+  --dm-prism-3: #9b72cb;
+  --dm-prism-glow: rgba(66, 133, 244, 0.38);
+}
+
+html[data-dm-prism="cobalt"] {
+  --dm-accent: #38bdf8;
+  --dm-accent-soft: rgba(56, 189, 248, 0.24);
+  --dm-prism-1: #7ce2ff;
+  --dm-prism-2: #38bdf8;
+  --dm-prism-3: #2563eb;
+  --dm-prism-glow: rgba(56, 189, 248, 0.42);
+}
+
+html[data-dm-prism="iris"] {
+  --dm-accent: #a855f7;
+  --dm-accent-soft: rgba(168, 85, 247, 0.25);
+  --dm-prism-1: #ddd6fe;
+  --dm-prism-2: #a58af8;
+  --dm-prism-3: #7c3aed;
+  --dm-prism-glow: rgba(165, 138, 248, 0.44);
+}
+
+html[data-dm-prism="warm"] {
+  --dm-accent: #f59e0b;
+  --dm-accent-soft: rgba(245, 158, 11, 0.24);
+  --dm-prism-1: #fde68a;
+  --dm-prism-2: #f6bd60;
+  --dm-prism-3: #d97757;
+  --dm-prism-glow: rgba(246, 189, 96, 0.40);
+}
+
+html[data-dm-prism="mono"] {
+  --dm-accent: #e2e8f0;
+  --dm-accent-soft: rgba(226, 232, 240, 0.22);
+  --dm-prism-1: #ffffff;
+  --dm-prism-2: #cbd5e1;
+  --dm-prism-3: #64748b;
+  --dm-prism-glow: rgba(226, 232, 240, 0.32);
+}
+
+/* Transparent root so Windows 11 Mica / Acrylic shines through */
+html,
+body {
+  background: transparent !important;
+  font-family: var(--dm-font) !important;
+  -webkit-font-smoothing: antialiased !important;
+  text-rendering: optimizeLegibility !important;
+  overflow: hidden !important;
+}
+
+/* Shift Discord root cleanly below our 34px macOS titlebar */
+#app-mount {
+  position: fixed !important;
+  top: var(--dm-titlebar-h) !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  height: calc(100vh - var(--dm-titlebar-h)) !important;
+  background: transparent !important;
+}
+
+/* ==========================================================================
+   THEMES: Vibrancy Glass / macOS Dark / OLED Pure Black
+   ========================================================================== */
+html[data-dm-theme="vibrancy"] {
+  --dm-bg-app: rgba(18, 19, 24, calc(var(--dm-opacity) * 0.72));
+  --dm-bg-rail: rgba(14, 15, 20, calc(var(--dm-opacity) * 0.58));
+  --dm-bg-sidebar: rgba(22, 23, 29, calc(var(--dm-opacity) * 0.68));
+  --dm-bg-chat: rgba(26, 27, 34, calc(var(--dm-opacity) * 0.84));
+  --dm-bg-elevated: rgba(34, 36, 46, calc(var(--dm-opacity) * 0.90));
+  --dm-bg-input: rgba(255, 255, 255, 0.068);
+}
+
+html[data-dm-theme="dark"] {
+  --dm-bg-app: #161618;
+  --dm-bg-rail: #121214;
+  --dm-bg-sidebar: #1b1b1e;
+  --dm-bg-chat: #202024;
+  --dm-bg-elevated: #28282d;
+  --dm-bg-input: rgba(255, 255, 255, 0.06);
+}
+
+html[data-dm-theme="oled"] {
+  --dm-bg-app: #000000;
+  --dm-bg-rail: #000000;
+  --dm-bg-sidebar: #060608;
+  --dm-bg-chat: #0a0a0d;
+  --dm-bg-elevated: #121216;
+  --dm-bg-input: rgba(255, 255, 255, 0.055);
+}
+
+/* Map Discord CSS tokens (Visual Refresh & Classic) */
+html[data-dm-theme] .theme-dark,
+html[data-dm-theme] .theme-darker,
+html[data-dm-theme] .theme-midnight,
+html[data-dm-theme] body {
+  --bg-overlay-app-frame: var(--dm-bg-app) !important;
+  --bg-base-tertiary: var(--dm-bg-rail) !important;
+  --bg-base-secondary: var(--dm-bg-sidebar) !important;
+  --bg-base-primary: var(--dm-bg-chat) !important;
+  --bg-surface-raised: var(--dm-bg-elevated) !important;
+  --background-tertiary: var(--dm-bg-rail) !important;
+  --background-secondary: var(--dm-bg-sidebar) !important;
+  --background-secondary-alt: var(--dm-bg-rail) !important;
+  --background-primary: var(--dm-bg-chat) !important;
+  --background-base-lowest: var(--dm-bg-rail) !important;
+  --background-base-lower: var(--dm-bg-sidebar) !important;
+  --background-base-low: var(--dm-bg-chat) !important;
+  --background-surface-high: var(--dm-bg-elevated) !important;
+  --background-surface-higher: var(--dm-bg-elevated) !important;
+  --channeltextarea-background: var(--dm-bg-input) !important;
+  --chat-background-default: var(--dm-bg-chat) !important;
+  --font-primary: var(--dm-font) !important;
+  --font-display: var(--dm-font) !important;
+}
+
+html[data-dm-theme="vibrancy"] [class*="app_"],
+html[data-dm-theme="vibrancy"] [class*="bg_"],
+html[data-dm-theme="vibrancy"] [class*="layers_"],
+html[data-dm-theme="vibrancy"] [class*="layer_"],
+html[data-dm-theme="vibrancy"] [class*="base_"] {
+  background: transparent !important;
+}
+
+/* ==========================================================================
+   APPLE / iOS COMPONENT POLISH (Capsules, Specular Rims, Rounded Media)
+   ========================================================================== */
+
+/* Floating iOS/macOS Capsule Chat Input with Prism Typing Aura */
+[class*="scrollableContainer_"] {
+  border-radius: 16px !important;
+  border: 1px solid var(--dm-border) !important;
+  box-shadow: var(--dm-specular), 0 4px 18px rgba(0, 0, 0, 0.16) !important;
+  transition: border-color 220ms var(--dm-ease-spring),
+    box-shadow 240ms var(--dm-ease-spring),
+    background-color 200ms ease !important;
+}
+
+[class*="scrollableContainer_"]:focus-within {
+  border-color: var(--dm-prism-2) !important;
+  box-shadow: var(--dm-specular),
+    0 0 0 3px var(--dm-accent-soft),
+    0 8px 26px var(--dm-prism-glow) !important;
+}
+
+/* Prism subtle keystroke pulse while actively typing */
+html[data-dm-typing="1"] [class*="scrollableContainer_"]:focus-within {
+  border-color: var(--dm-prism-1) !important;
+  box-shadow: var(--dm-specular),
+    0 0 0 3.5px var(--dm-accent-soft),
+    0 0 28px var(--dm-prism-glow) !important;
+}
+
+/* Hide native blinking caret ONLY when our Liquid Smooth Caret is locked on */
+html[data-dm-caret-active="1"] [role="textbox"][contenteditable="true"],
+html[data-dm-caret-active="1"] [role="textbox"][contenteditable="true"] * {
+  caret-color: transparent !important;
+}
+
+/* Smooth rounded pill channels & DMs */
+[class*="sidebar_"] [class*="link_"],
+[class*="privateChannels_"] [class*="channel_"] [class*="layout_"],
+[class*="membersWrap_"] [class*="member_"] [class*="layout_"] {
+  border-radius: 10px !important;
+}
+
+/* Floating rounded media / images / embeds */
+[class*="imageWrapper_"],
+[class*="embedFull_"] {
+  border-radius: 14px !important;
+  border: 1px solid var(--dm-border) !important;
+}
+
+/* Subtle macOS hairlines */
+[class*="sidebar_"],
+[class*="membersWrap_"] {
+  border-color: var(--dm-border) !important;
+}
+
+/* ==========================================================================
+   OPTICAL FROSTED BLUR (Floating Panels Only — Zero Scrolling GPU Bloat)
+   ========================================================================== */
+html[data-dm-blur="1"] [class*="menu_"],
+html[data-dm-blur="1"] [class*="popout_"],
+html[data-dm-blur="1"] [class*="userPopoutOuter_"],
+html[data-dm-blur="1"] [class*="userProfileOuter_"],
+html[data-dm-blur="1"] [class*="tooltip_"],
+html[data-dm-blur="1"] [class*="autocomplete_"],
+html[data-dm-blur="1"] [class*="modal_"][class*="root_"],
+html[data-dm-blur="1"] [class*="wrapper_"][class*="buttonsInner_"] {
+  backdrop-filter: blur(22px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+  background-color: rgba(24, 25, 32, 0.76) !important;
+  border: 1px solid var(--dm-border-strong) !important;
+  box-shadow: var(--dm-specular), 0 20px 50px rgba(0, 0, 0, 0.48) !important;
+  border-radius: 14px !important;
+}
+
+/* Floating message hover action pill */
+html[data-dm-blur="1"] [class*="buttonsInner_"] {
+  border-radius: 11px !important;
+}
+
+/* ==========================================================================
+   APPLE SPRING MOTION & COMPONENT CHOREOGRAPHY (GPU-Composited Only)
+   ========================================================================== */
+html[data-dm-anim="1"] [class*="link_"],
+html[data-dm-anim="1"] [class*="channel_"] [class*="layout_"],
+html[data-dm-anim="1"] [class*="member_"] [class*="layout_"],
+html[data-dm-anim="1"] [class*="button_"],
+html[data-dm-anim="1"] [class*="item_"][role="menuitem"] {
+  transition: transform 200ms var(--dm-ease-spring),
+    background-color 170ms var(--dm-ease-ios),
+    color 160ms ease,
+    opacity 170ms ease !important;
+}
+
+/* Subtle macOS sidebar glide on hover */
+html[data-dm-anim="1"] [class*="sidebar_"] [class*="link_"]:hover,
+html[data-dm-anim="1"] [class*="privateChannels_"] [class*="channel_"] [class*="layout_"]:hover {
+  transform: translateX(2.5px);
+}
+
+/* Tactile iOS press-in */
+html[data-dm-anim="1"] [class*="sidebar_"] [class*="link_"]:active,
+html[data-dm-anim="1"] [class*="privateChannels_"] [class*="channel_"] [class*="layout_"]:active,
+html[data-dm-anim="1"] [class*="button_"]:active {
+  transform: scale(0.97);
+}
+
+/* macOS Dock-style spring lift on server rail icons */
+html[data-dm-anim="1"] [class*="listItem_"] [class*="wrapper_"] {
+  transition: transform 220ms var(--dm-ease-bounce),
+    border-radius 240ms var(--dm-ease-spring) !important;
+}
+html[data-dm-anim="1"] [class*="listItem_"]:hover [class*="wrapper_"] {
+  transform: translateY(-1.5px) scale(1.06);
+}
+html[data-dm-anim="1"] [class*="listItem_"]:active [class*="wrapper_"] {
+  transform: scale(0.93);
+}
+
+/* Smooth hover lift on images */
+html[data-dm-anim="1"] [class*="imageWrapper_"] {
+  transition: transform 240ms var(--dm-ease-spring),
+    box-shadow 240ms var(--dm-ease-spring) !important;
+}
+html[data-dm-anim="1"] [class*="imageWrapper_"]:hover {
+  transform: translateY(-1px) scale(1.008);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+}
+
+/* Smooth message hover highlight & subtle entrance */
+html[data-dm-anim="1"] [class*="message_"] {
+  transition: background-color 160ms ease !important;
+  border-radius: 10px !important;
+}
+
+html[data-dm-anim="1"] [class*="messageListItem_"] {
+  animation: dm-msg-in 210ms var(--dm-ease-spring) both;
+}
+
+@keyframes dm-msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* iOS / macOS spring pop-in for popouts, menus, modals, tooltips */
+html[data-dm-anim="1"] [class*="layer_"] [class*="root_"],
+html[data-dm-anim="1"] [class*="popout_"],
+html[data-dm-anim="1"] [class*="menu_"],
+html[data-dm-anim="1"] [class*="tooltip_"] {
+  animation: dm-pop-in 210ms var(--dm-ease-spring) both !important;
+}
+
+@keyframes dm-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.955) translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* ==========================================================================
+   OBSIDIAN PRISM — REAL FASTDOM SMOOTH CARET & GPU CANVAS PRISM RIM
+   ========================================================================== */
+[data-ag-cs-caret-host="1"] {
+  position: relative !important;
+}
+
+[data-ag-cs-smooth-caret="1"],
+[data-ag-cs-smooth-caret="1"] * {
+  caret-color: transparent !important;
+}
+
+.ag-cs-smooth-caret {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2.2px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 20;
+  opacity: 0;
+  background: linear-gradient(180deg, var(--dm-prism-1) 0%, var(--dm-prism-2) 52%, var(--dm-prism-3) 100%);
+  box-shadow: 0 0 11px var(--dm-prism-glow), 0 0 2px rgba(255, 255, 255, 0.7);
+  will-change: transform, opacity;
+  transition: transform 78ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 85ms ease,
+    opacity 110ms ease;
+}
+
+.ag-cs-smooth-caret[data-ag-cs-caret-visible="1"] {
+  opacity: 1;
+  animation: dm-caret-breathe 1.08s ease-in-out infinite;
+}
+
+.ag-cs-smooth-caret[data-ag-cs-caret-typing="1"] {
+  animation: none !important;
+  opacity: 1;
+  box-shadow: 0 0 16px var(--dm-prism-1), 0 0 4px rgba(255, 255, 255, 0.88);
+}
+
+/* Prism Rim Canvas hosts must be positioned so 300Hz GPU canvas overlays cleanly */
+[data-ag-cs-prism-box="1"] {
+  position: relative !important;
+}
+
+.ag-cs-prism-rim-cv {
+  z-index: 6 !important;
+  border-radius: inherit !important;
+}
+
+@keyframes dm-caret-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.16; }
+}
+
+/* ==========================================================================
+   TACTILE CLICK SPLASH / RIPPLE (.dm-splash-wave)
+   ========================================================================== */
+.dm-splash-wave {
+  position: fixed;
+  width: 36px;
+  height: 36px;
+  margin-left: -18px;
+  margin-top: -18px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 2147483636;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.34) 0%,
+    var(--dm-prism-glow) 45%,
+    rgba(10, 132, 255, 0) 72%
+  );
+  border: 1px solid var(--dm-accent-soft);
+  will-change: transform, opacity;
+  animation: dm-splash-bloom 440ms var(--dm-ease-spring) forwards;
+}
+
+@keyframes dm-splash-bloom {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.28);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.65);
+  }
+}
+
+/* ==========================================================================
+   WISE SPLASH SCREEN (#dm-splash — 100% GPU Compositor Thread, Locked FPS)
+   ========================================================================== */
+#dm-splash {
+  position: fixed;
+  inset: var(--dm-titlebar-h) 0 0 0;
+  z-index: 2147483638;
+  pointer-events: none;
+  overflow: hidden;
+  background: #5865f2;
+  contain: strict;
+  will-change: opacity;
+}
+
+.dm-wise-emblem {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 90px;
+  height: 90px;
+  margin-left: -45px;
+  margin-top: -45px;
+}
+
+.dm-wise-back-track {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 112px;
+  height: calc(100% + 224px);
+  margin-left: -56px;
+  margin-top: -56px;
+  border-radius: 56px 56px 0 0;
+  background: #151830;
+  transform: translate3d(0, 100%, 0);
+  will-change: transform;
+}
+
+.dm-wise-front-track {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 112px;
+  height: calc(100% + 260px);
+  margin-left: -56px;
+  margin-top: -56px;
+  border-radius: 56px 56px 0 0;
+  background: radial-gradient(
+      circle at 50% 42%,
+      rgba(88, 101, 242, 0.34) 0%,
+      rgba(155, 114, 203, 0.16) 42%,
+      rgba(15, 16, 23, 0) 75%
+    ),
+    linear-gradient(180deg, #1d2038 0%, #131521 55%, #0e1017 100%);
+  transform-origin: 50% 50%;
+  transform: translate3d(0, 100%, 0) scaleX(1);
+  will-change: transform;
+}
+
+.dm-wise-head {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 132px;
+  height: 132px;
+  margin-left: -66px;
+  margin-top: -66px;
+  will-change: transform;
+}
+
+/* ==========================================================================
+   HIDE NITRO / SHOP / GIFT CLUTTER
+   ========================================================================== */
+html[data-dm-clutter="1"] a[href="/store"],
+html[data-dm-clutter="1"] a[href="/shop"],
+html[data-dm-clutter="1"] a[href="/quest-home"],
+html[data-dm-clutter="1"] [aria-label="Send a gift"],
+html[data-dm-clutter="1"] [aria-label="Gửi một món quà"],
+html[data-dm-clutter="1"] [class*="giftButton_"],
+html[data-dm-clutter="1"] [class*="upsellBanner_"],
+html[data-dm-clutter="1"] [class*="premiumPromo_"] {
+  display: none !important;
+}
+
+/* ==========================================================================
+   macOS ULTRA-THIN TRANSLUCENT SCROLLBARS
+   ========================================================================== */
+::-webkit-scrollbar {
+  width: 6px !important;
+  height: 6px !important;
+}
+::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-radius: 999px !important;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.32) !important;
+}
+
+/* ==========================================================================
+   macOS CUSTOM TITLEBAR (#dm-titlebar)
+   ========================================================================== */
+#dm-titlebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--dm-titlebar-h);
+  z-index: 2147483640;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  background: var(--dm-bg-rail, rgba(16, 17, 22, 0.78));
+  border-bottom: 1px solid var(--dm-border);
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: var(--dm-font);
+  box-sizing: border-box;
+}
+
+#dm-titlebar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 2;
+}
+
+.dm-traffic-lights {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+.dm-tl-btn {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: transform 160ms var(--dm-ease-bounce), filter 140ms ease;
+}
+
+.dm-tl-btn:hover {
+  transform: scale(1.08);
+}
+
+.dm-tl-btn:active {
+  transform: scale(0.88);
+  filter: brightness(0.85);
+}
+
+.dm-tl-btn svg {
+  width: 8px;
+  height: 8px;
+  opacity: 0.45;
+  transition: opacity 120ms ease;
+  pointer-events: none;
+}
+
+.dm-traffic-lights:hover .dm-tl-btn svg {
+  opacity: 0.92;
+}
+
+.dm-tl-close {
+  background: #ff5f57;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.22);
+}
+.dm-tl-min {
+  background: #febc2e;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.22);
+}
+.dm-tl-max {
+  background: #28c840;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.22);
+}
+
+#dm-titlebar-center {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.dm-app-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+#dm-stats-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.065);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.8);
+  pointer-events: auto;
+  cursor: pointer;
+  transition: background 160ms ease, transform 160ms var(--dm-ease-spring);
+}
+
+#dm-stats-pill:hover {
+  background: rgba(255, 255, 255, 0.13);
+  transform: scale(1.03);
+}
+
+#dm-stats-pill.dm-hidden {
+  display: none;
+}
+
+.dm-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dm-green);
+  box-shadow: 0 0 6px rgba(48, 209, 88, 0.75);
+}
+
+#dm-titlebar-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  z-index: 2;
+}
+
+.dm-tb-icon-btn {
+  width: 26px;
+  height: 24px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.74);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease,
+    transform 150ms var(--dm-ease-spring);
+}
+
+.dm-tb-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #ffffff;
+}
+
+.dm-tb-icon-btn:active {
+  transform: scale(0.9);
+}
+
+.dm-tb-icon-btn.dm-active {
+  background: rgba(10, 132, 255, 0.26);
+  color: #64b5ff;
+}
+
+/* ==========================================================================
+   macOS CONTROL CENTER — QUICK SETTINGS DRAWER
+   ========================================================================== */
+#dm-drawer-backdrop {
+  position: fixed;
+  inset: var(--dm-titlebar-h) 0 0 0;
+  background: rgba(0, 0, 0, 0.28);
+  z-index: 2147483641;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms var(--dm-ease-ios);
+}
+
+#dm-drawer-backdrop.dm-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#dm-drawer {
+  position: fixed;
+  top: calc(var(--dm-titlebar-h) + 10px);
+  right: 12px;
+  bottom: 12px;
+  width: 332px;
+  max-height: calc(100vh - var(--dm-titlebar-h) - 22px);
+  z-index: 2147483642;
+  background: rgba(24, 25, 32, 0.84);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 18px;
+  box-shadow: var(--dm-specular), 0 26px 64px rgba(0, 0, 0, 0.56);
+  color: #f5f5f7;
+  font-family: var(--dm-font);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateX(28px) scale(0.965);
+  pointer-events: none;
+  transition: opacity 240ms var(--dm-ease-ios),
+    transform 280ms var(--dm-ease-spring);
+}
+
+#dm-drawer.dm-open {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+  pointer-events: auto;
+}
+
+.dm-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.dm-drawer-title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.dm-drawer-sub {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+  margin-top: 2px;
+}
+
+.dm-drawer-body {
+  padding: 14px 16px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dm-card {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.dm-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.48);
+  margin-bottom: 8px;
+}
+
+.dm-metrics-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.dm-metric-box {
+  background: rgba(0, 0, 0, 0.24);
+  border-radius: 10px;
+  padding: 9px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.dm-metric-val {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.dm-metric-lbl {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.52);
+  margin-top: 2px;
+}
+
+.dm-btn-primary {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, var(--dm-prism-2), var(--dm-prism-3));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 4px 16px var(--dm-prism-glow);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 150ms var(--dm-ease-spring), filter 150ms ease;
+}
+
+.dm-btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+.dm-btn-primary:active {
+  transform: scale(0.97);
+}
+
+.dm-trim-status {
+  margin-top: 7px;
+  font-size: 11.5px;
+  color: var(--dm-green);
+  text-align: center;
+  min-height: 15px;
+}
+
+.dm-segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.dm-seg-btn {
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.dm-seg-btn.dm-active {
+  background: rgba(255, 255, 255, 0.17);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.dm-slider-row {
+  margin-top: 10px;
+}
+
+.dm-slider-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.78);
+  margin-bottom: 6px;
+}
+
+.dm-range {
+  width: 100%;
+  accent-color: var(--dm-accent);
+  cursor: pointer;
+}
+
+.dm-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 0;
+  gap: 10px;
+}
+
+.dm-toggle-row:not(:last-child) {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.dm-toggle-text {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.dm-toggle-desc {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.45);
+  margin-top: 1px;
+}
+
+.dm-switch {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.dm-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.dm-switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+  transition: background 180ms var(--dm-ease-spring);
+}
+
+.dm-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+  transition: transform 200ms var(--dm-ease-spring);
+}
+
+.dm-switch input:checked + .dm-switch-track {
+  background: var(--dm-green);
+}
+
+.dm-switch input:checked + .dm-switch-track::after {
+  transform: translateX(16px);
+}

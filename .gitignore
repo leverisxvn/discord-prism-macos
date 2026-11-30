@@ -1,0 +1,20 @@
+# Rust / Tauri build artifacts
+/src-tauri/target/
+/src-tauri/gen/
+**/*.rs.bk
+*.pdb
+
+# Standalone runnable binary copied out after cleanup
+/*.exe
+
+# Node / Package managers
+/node_modules/
+pnpm-lock.yaml
+package-lock.json
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

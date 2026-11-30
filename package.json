@@ -1,0 +1,14 @@
+{
+  "name": "discord-macos-tauri",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lightweight macOS-inspired Discord desktop client built with Tauri 2 + Rust",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "check": "cargo check --manifest-path src-tauri/Cargo.toml"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0"
+  }
+}
